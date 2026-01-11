@@ -1,0 +1,234 @@
+---
+description: AI 할 일 관리 웹 서비스 개발 규칙 및 코딩 스타일 가이드
+alwaysApply: true
+globs:
+  - "**/*.tsx"
+  - "**/*.ts"
+  - "app/**/*"
+  - "components/**/*"
+  - "lib/**/*"
+  - "hooks/**/*"
+---
+
+# AI 할 일 관리 웹 서비스 - 개발 규칙
+
+## 1. 프로젝트 특성
+
+### 1.1 기술 기반
+- **[필수]** Next.js 16 App Router 기반의 웹 애플리케이션을 사용해야 한다
+- **[필수]** 서버 컴포넌트와 클라이언트 컴포넌트를 적절히 활용하여 성능을 최적화해야 한다
+- 클래스 컴포넌트는 사용하지 않는다
+
+### 1.2 사용자 경험 최우선 원칙
+- **[필수] 로딩 상태 UI**: 모든 비동기 작업에 대해 로딩 인디케이터를 반드시 제공해야 한다
+- **[필수] 빈 상태 UI**: 데이터가 없을 때 사용자에게 명확한 안내를 반드시 제공해야 한다
+- **[필수] 오류 상태 UI**: 오류 발생 시 사용자 친화적인 메시지와 복구 방법을 반드시 제시해야 한다
+- **[권장] 상호작용 지연 최소화**: 
+  - Optimistic UI 업데이트를 적극 활용해야 한다
+  - 필요한 경우 Suspense와 Streaming을 활용해야 한다
+  - 클라이언트 사이드 캐싱을 적절히 활용해야 한다
+
+### 1.3 오류 처리 철저
+- **[필수] 서버 사이드**: 모든 API Route와 Server Action에서 예외를 반드시 포착하고 처리해야 한다
+- **[필수] 클라이언트 사이드**: try-catch 블록으로 모든 비동기 작업을 반드시 감싸야 한다
+- **[필수] 사용자 메시지**: 모든 오류 메시지는 한글로 작성해야 하며, 기술적인 용어를 피해야 한다
+- **[필수] 개발 환경 로깅**: 개발 환경에서는 상세한 오류 로그를 콘솔에 반드시 출력하여 디버깅을 용이하게 해야 한다
+- **[필수] 프로덕션 환경**: 프로덕션에서는 민감한 정보를 제외한 일반적인 오류 메시지만 표시해야 한다
+
+## 2. 기술 스택
+
+### 2.1 필수 기술
+- **Next.js 16** (App Router) - 필수 사용
+- **TypeScript** (strict 모드 권장) - 필수 사용
+- **Tailwind CSS** (스타일링) - 필수 사용
+- **Shadcn/ui** (UI 컴포넌트 라이브러리) - 필수 사용
+- **Supabase** (인증 및 데이터베이스 연동) - 필수 사용
+- **AI SDK** (AI 모델 연동) - 필수 사용
+- **ESLint** (Next.js 및 TypeScript 규칙 기반) - 필수 사용
+
+### 2.2 기술 스택 사용 가이드
+- **[필수]** Shadcn/ui 컴포넌트는 `components/ui/` 디렉토리에 위치해야 한다
+- **[필수]** Supabase 클라이언트는 서버 컴포넌트와 클라이언트 컴포넌트에서 각각 적절한 방식으로 초기화해야 한다
+- **[필수]** AI SDK는 Server Action 또는 API Route에서만 사용해야 한다
+- **[권장]** Tailwind CSS는 유틸리티 클래스를 우선 사용하고, 필요시 CSS 모듈을 활용한다
+
+## 3. 코딩 스타일
+
+### 3.1 컴포넌트 작성 규칙
+- **[필수] 함수형 컴포넌트 기본**: 함수형 컴포넌트를 사용해야 한다. 클래스 컴포넌트는 사용하지 않는다
+- **[필수] 화살표 함수 사용**: 모든 함수는 화살표 함수로 작성해야 한다. `function` 키워드는 사용하지 않는다
+  - 예외: React 컴포넌트의 경우 `const Component = () => {}` 형태를 사용한다
+- **[필수] 컴포넌트 파일명**: 파스칼 케이스로 작성해야 한다 (예: `TodoList.tsx`, `UserProfile.tsx`)
+- **[필수] 컴포넌트 디렉토리 구조**: 
+  - 페이지 컴포넌트: `app/` 디렉토리에 위치해야 한다
+  - 재사용 가능한 컴포넌트: `components/` 디렉토리에 위치해야 한다
+  - UI 프리미티브 컴포넌트: `components/ui/` 디렉토리에 위치해야 한다
+
+### 3.2 주석 및 문서화
+- **[필수] 한글 주석 필수**: 모든 함수와 컴포넌트 상단에 한 문장 개요를 한글로 반드시 작성해야 한다
+- **[필수] JSDoc 한글 작성**: JSDoc 주석도 한글로 반드시 기술해야 한다
+- **[필수] 주석 예시**:
+```typescript
+/**
+ * 할 일 목록을 렌더링하는 컴포넌트입니다.
+ * 
+ * @param todos - 표시할 할 일 목록
+ * @param onToggle - 할 일 완료 상태를 토글하는 콜백 함수
+ * @returns 할 일 목록을 렌더링하는 JSX 요소
+ */
+const TodoList = ({ todos, onToggle }: TodoListProps): JSX.Element => {
+  // 컴포넌트 구현
+};
+```
+
+### 3.3 TypeScript 규칙
+- **[필수] 타입 명시**: 모든 함수의 매개변수와 반환값에 타입을 반드시 명시해야 한다
+- **[권장] 인터페이스 우선**: 타입 별칭보다 인터페이스를 우선 사용해야 한다
+- **[필수] strict 모드**: TypeScript strict 모드를 반드시 활성화해야 한다
+- **[필수] any 금지**: `any` 타입 사용을 최대한 피해야 하며, 불가피한 경우 `unknown`을 사용해야 한다
+
+### 3.4 ESLint 규칙
+- **[필수]** Next.js와 TypeScript ESLint 규칙을 반드시 준수해야 한다
+- **[필수]** 린트 오류는 빌드 전에 반드시 해결해야 한다
+- **[필수]** `npm run lint` 명령어로 코드 품질을 반드시 확인해야 한다
+
+### 3.5 파일 및 디렉토리 네이밍
+- **[필수] 컴포넌트 파일**: 파스칼 케이스로 작성해야 한다 (예: `TodoList.tsx`)
+- **[필수] 유틸리티 파일**: 케밥 케이스로 작성해야 한다 (예: `format-date.ts`)
+- **[필수] 훅 파일**: 케밥 케이스로 작성하고 `use-` 접두사를 사용해야 한다 (예: `use-todo.ts`)
+- **[필수] 타입 파일**: 케밥 케이스로 작성해야 한다 (예: `todo-types.ts`)
+
+## 4. 개발 워크플로우
+
+### 4.1 컴포넌트 개발 순서
+다음 순서를 반드시 따라야 한다:
+1. 컴포넌트 인터페이스(Props) 정의
+2. 타입 정의 작성
+3. 컴포넌트 구현
+4. 로딩/빈/오류 상태 처리
+5. 한글 주석 및 JSDoc 작성
+6. ESLint 검사
+
+### 4.2 API 및 데이터 페칭
+- **[필수]** Server Component에서는 직접 데이터를 페칭해야 한다
+- **[필수]** Client Component에서는 `useEffect` 또는 React Query 등을 활용해야 한다
+- **[필수]** 모든 데이터 페칭은 오류 처리를 반드시 포함해야 한다
+
+### 4.3 상태 관리
+- **[필수]** 서버 상태는 Server Component에서 관리해야 한다
+- **[필수]** 클라이언트 상태는 `useState` 또는 적절한 상태 관리 라이브러리를 사용해야 한다
+- **[권장]** 전역 상태가 필요한 경우 Context API 또는 상태 관리 라이브러리를 고려해야 한다
+
+## 5. 코드 예시
+
+### 5.1 컴포넌트 작성 예시
+```typescript
+/**
+ * 할 일 항목을 표시하고 관리하는 컴포넌트입니다.
+ * 
+ * @param todo - 표시할 할 일 객체
+ * @param onComplete - 할 일 완료 처리 콜백
+ * @param onDelete - 할 일 삭제 처리 콜백
+ * @returns 할 일 항목을 렌더링하는 JSX 요소
+ */
+const TodoItem = ({ 
+  todo, 
+  onComplete, 
+  onDelete 
+}: TodoItemProps): JSX.Element => {
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleComplete = async (): Promise<void> => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      await onComplete(todo.id);
+    } catch (err) {
+      setError('완료 처리 중 오류가 발생했습니다.');
+      console.error('Todo complete error:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  if (error) {
+    return <Alert variant="error">{error}</Alert>;
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <Checkbox 
+        checked={todo.completed} 
+        onCheckedChange={handleComplete}
+        disabled={isLoading}
+      />
+      <span className={todo.completed ? 'line-through' : ''}>
+        {todo.title}
+      </span>
+      <Button 
+        variant="ghost" 
+        size="sm"
+        onClick={() => onDelete(todo.id)}
+        disabled={isLoading}
+      >
+        삭제
+      </Button>
+    </div>
+  );
+};
+```
+
+### 5.2 Server Action 예시
+```typescript
+/**
+ * 할 일을 생성하는 Server Action입니다.
+ * 
+ * @param formData - 할 일 생성 폼 데이터
+ * @returns 생성된 할 일 객체 또는 오류 정보
+ */
+export const createTodo = async (
+  formData: FormData
+): Promise<{ data?: Todo; error?: string }> => {
+  try {
+    const title = formData.get('title') as string;
+    
+    if (!title) {
+      return { error: '할 일 제목을 입력해주세요.' };
+    }
+
+    const { data, error } = await supabase
+      .from('todos')
+      .insert({ title })
+      .select()
+      .single();
+
+    if (error) {
+      console.error('Supabase error:', error);
+      return { error: '할 일 생성 중 오류가 발생했습니다.' };
+    }
+
+    return { data };
+  } catch (err) {
+    console.error('Create todo error:', err);
+    return { error: '할 일 생성 중 예기치 않은 오류가 발생했습니다.' };
+  }
+};
+```
+
+## 6. 체크리스트
+
+새로운 기능을 개발할 때 다음 사항을 반드시 확인해야 한다:
+
+- [ ] **[필수]** TypeScript 타입이 모두 정의되어 있는가?
+- [ ] **[필수]** 로딩 상태 UI가 제공되는가?
+- [ ] **[필수]** 빈 상태 UI가 제공되는가?
+- [ ] **[필수]** 오류 상태 UI가 제공되는가?
+- [ ] **[필수]** 모든 오류가 적절히 처리되고 있는가?
+- [ ] **[필수]** 오류 메시지가 한글로 작성되어 있는가?
+- [ ] **[필수]** 한글 주석과 JSDoc이 작성되어 있는가?
+- [ ] **[필수]** ESLint 오류가 없는가?
+- [ ] **[필수]** 컴포넌트 파일명이 파스칼 케이스인가?
+- [ ] **[필수]** 모든 함수가 화살표 함수로 작성되어 있는가?
+- [ ] **[필수]** 모든 함수의 반환 타입이 명시되어 있는가?
+- [ ] **[권장]** Optimistic UI 업데이트가 적용되어 있는가?

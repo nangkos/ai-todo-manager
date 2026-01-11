@@ -55,7 +55,7 @@ const TodoList = ({
   onEdit,
   isLoading = false,
   error = null,
-}: TodoListProps): JSX.Element => {
+}: TodoListProps): React.ReactElement => {
   // 로딩 상태 UI
   if (isLoading) {
     return (

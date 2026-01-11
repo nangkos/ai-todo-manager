@@ -28,7 +28,7 @@ interface LoginFormData {
  * 
  * @returns 로그인 페이지를 렌더링하는 JSX 요소
  */
-const LoginPage = (): JSX.Element => {
+const LoginPage = (): React.ReactElement => {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
   const [formData, setFormData] = React.useState<LoginFormData>({

@@ -66,7 +66,7 @@ const TodoForm = ({
   onSubmit,
   onCancel,
   isLoading = false,
-}: TodoFormProps): JSX.Element => {
+}: TodoFormProps): React.ReactElement => {
   const [formData, setFormData] = React.useState<TodoFormData>({
     title: todo?.title || '',
     description: todo?.description || '',

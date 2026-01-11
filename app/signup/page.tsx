@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { createClient } from "@/lib/supabase/client";
 
 /**
  * 회원가입 폼 데이터 인터페이스입니다.
@@ -38,6 +39,7 @@ const SignupPage = (): React.ReactElement => {
   });
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
 
   /**
    * 폼 필드 값을 업데이트하는 핸들러입니다.
@@ -105,24 +107,66 @@ const SignupPage = (): React.ReactElement => {
 
     try {
       setIsLoading(true);
+      setError(null);
+      setSuccessMessage(null);
 
-      // TODO: Supabase Auth 회원가입 구현
-      // const { data, error } = await supabase.auth.signUp({
-      //   email: formData.email,
-      //   password: formData.password,
-      // });
+      // Supabase 클라이언트 생성
+      const supabase = createClient();
 
-      // if (error) {
-      //   throw error;
-      // }
+      // Supabase Auth 회원가입
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: formData.email,
+        password: formData.password,
+        options: {
+          data: {
+            name: formData.name,
+          },
+        },
+      });
 
-      // 임시: 개발용 지연
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      // 오류 처리
+      if (signUpError) {
+        // 사용자 친화적인 오류 메시지로 변환
+        let errorMessage = "회원가입에 실패했습니다. 다시 시도해주세요.";
+        
+        if (signUpError.message.includes("already registered")) {
+          errorMessage = "이미 등록된 이메일입니다. 로그인 페이지로 이동해주세요.";
+        } else if (signUpError.message.includes("password")) {
+          errorMessage = "비밀번호가 너무 약합니다. 더 강한 비밀번호를 사용해주세요.";
+        } else if (signUpError.message.includes("email")) {
+          errorMessage = "올바른 이메일 형식이 아닙니다.";
+        } else {
+          errorMessage = signUpError.message || errorMessage;
+        }
+        
+        setError(errorMessage);
+        console.error("Signup error:", signUpError);
+        return;
+      }
 
-      // 회원가입 성공 시 로그인 페이지로 이동
-      router.push("/login");
+      // 성공 처리
+      if (data.user) {
+        // 이메일 확인이 필요한 경우 (session이 null인 경우)
+        if (!data.session) {
+          setSuccessMessage(
+            "회원가입이 완료되었습니다. 이메일을 확인하여 계정을 활성화해주세요."
+          );
+          // 폼 초기화
+          setFormData({
+            name: "",
+            email: "",
+            password: "",
+            confirmPassword: "",
+          });
+        } else {
+          // 이메일 확인이 필요 없는 경우 (자동 로그인)
+          router.push("/");
+        }
+      } else {
+        setError("회원가입에 실패했습니다. 다시 시도해주세요.");
+      }
     } catch (err) {
-      setError("회원가입에 실패했습니다. 다시 시도해주세요.");
+      setError("회원가입 중 예기치 않은 오류가 발생했습니다. 다시 시도해주세요.");
       console.error("Signup error:", err);
     } finally {
       setIsLoading(false);
@@ -226,6 +270,15 @@ const SignupPage = (): React.ReactElement => {
                   autoComplete="new-password"
                 />
               </div>
+
+              {/* 성공 메시지 */}
+              {successMessage && (
+                <Alert className="border-success bg-success/10">
+                  <AlertDescription className="text-success">
+                    {successMessage}
+                  </AlertDescription>
+                </Alert>
+              )}
 
               {/* 오류 메시지 */}
               {error && (

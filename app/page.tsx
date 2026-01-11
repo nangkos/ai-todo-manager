@@ -18,6 +18,7 @@ import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { TodoForm } from "@/components/todo/TodoForm";
 import { TodoList } from "@/components/todo/TodoList";
+import { useAuth } from "@/contexts/auth-context";
 import type {
   Todo,
   TodoFormData,
@@ -26,14 +27,6 @@ import type {
   TodoPriority,
   TodoStatus,
 } from "@/lib/todo-types";
-
-/**
- * Mock 사용자 데이터입니다.
- */
-const MOCK_USER = {
-  name: "홍길동",
-  email: "hong@example.com",
-};
 
 /**
  * Mock 할 일 데이터입니다.
@@ -202,6 +195,7 @@ const sortTodos = (todos: Todo[], sortOption: TodoSortOption): Todo[] => {
  */
 const HomePage = (): React.ReactElement => {
   const router = useRouter();
+  const { user, isLoading: authLoading, signOut } = useAuth();
   const [todos, setTodos] = React.useState<Todo[]>(MOCK_TODOS);
   const [editingTodo, setEditingTodo] = React.useState<Todo | null>(null);
   const [filters, setFilters] = React.useState<TodoFilterOptions>({
@@ -212,6 +206,17 @@ const HomePage = (): React.ReactElement => {
   });
   const [sortOption, setSortOption] = React.useState<TodoSortOption>("created_date");
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
+  const [isLoggingOut, setIsLoggingOut] = React.useState<boolean>(false);
+  const [logoutError, setLogoutError] = React.useState<string | null>(null);
+
+  /**
+   * 로그인하지 않은 사용자가 메인 페이지에 접근하면 로그인 페이지로 리다이렉트
+   */
+  React.useEffect(() => {
+    if (!authLoading && !user) {
+      router.push("/login");
+    }
+  }, [user, authLoading, router]);
 
   // 필터링 및 정렬된 할 일 목록
   const filteredAndSortedTodos = React.useMemo(() => {
@@ -350,9 +355,19 @@ const HomePage = (): React.ReactElement => {
   /**
    * 로그아웃 핸들러입니다.
    */
-  const handleLogout = (): void => {
-    // TODO: Supabase Auth 로그아웃 구현
-    router.push("/login");
+  const handleLogout = async (): Promise<void> => {
+    try {
+      setIsLoggingOut(true);
+      setLogoutError(null);
+
+      await signOut();
+      // signOut 함수가 이미 로그인 페이지로 리다이렉트하므로 추가 작업 불필요
+    } catch (err) {
+      setLogoutError("로그아웃 중 예기치 않은 오류가 발생했습니다.");
+      console.error("Logout error:", err);
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   /**
@@ -379,8 +394,16 @@ const HomePage = (): React.ReactElement => {
     setSortOption(value);
   };
 
-  // 사용자 이름의 첫 글자 추출
-  const userInitial = MOCK_USER.name.charAt(0);
+  // 인증 상태 확인 중이거나 로그인되지 않은 경우 로딩 표시
+  if (authLoading || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="text-center">
+          <p className="text-muted-foreground">로딩 중...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -397,19 +420,27 @@ const HomePage = (): React.ReactElement => {
             <div className="flex items-center gap-2">
               <Avatar>
                 <AvatarFallback>
-                  <UserIcon className="size-4" />
+                  {user.name.charAt(0).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
               <div className="hidden md:block">
-                <p className="text-sm font-medium">{MOCK_USER.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {MOCK_USER.email}
-                </p>
+                <p className="text-sm font-medium">{user.name}</p>
+                <p className="text-xs text-muted-foreground">{user.email}</p>
               </div>
             </div>
-            <Button variant="ghost" size="sm" onClick={handleLogout}>
+            {logoutError && (
+              <div className="text-xs text-destructive">{logoutError}</div>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+            >
               <LogOutIcon className="mr-2 size-4" />
-              <span className="hidden sm:inline">로그아웃</span>
+              <span className="hidden sm:inline">
+                {isLoggingOut ? "로그아웃 중..." : "로그아웃"}
+              </span>
             </Button>
           </div>
         </div>

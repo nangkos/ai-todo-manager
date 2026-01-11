@@ -11,6 +11,8 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/contexts/auth-context";
 
 /**
  * 로그인 폼 데이터 인터페이스입니다.
@@ -28,12 +30,33 @@ interface LoginFormData {
  */
 const LoginPage = (): JSX.Element => {
   const router = useRouter();
+  const { user, isLoading: authLoading } = useAuth();
   const [formData, setFormData] = React.useState<LoginFormData>({
     email: "",
     password: "",
   });
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  /**
+   * 로그인된 사용자가 로그인 페이지에 접근하면 메인 페이지로 리다이렉트
+   */
+  React.useEffect(() => {
+    if (!authLoading && user) {
+      router.push("/");
+    }
+  }, [user, authLoading, router]);
+
+  // 인증 상태 확인 중이거나 이미 로그인된 경우 로딩 표시
+  if (authLoading || user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="text-center">
+          <p className="text-muted-foreground">로딩 중...</p>
+        </div>
+      </div>
+    );
+  }
 
   /**
    * 폼 필드 값을 업데이트하는 핸들러입니다.
@@ -79,24 +102,48 @@ const LoginPage = (): JSX.Element => {
 
     try {
       setIsLoading(true);
+      setError(null);
 
-      // TODO: Supabase Auth 로그인 구현
-      // const { data, error } = await supabase.auth.signInWithPassword({
-      //   email: formData.email,
-      //   password: formData.password,
-      // });
+      // Supabase 클라이언트 생성
+      const supabase = createClient();
 
-      // if (error) {
-      //   throw error;
-      // }
+      // Supabase Auth 로그인
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+        email: formData.email,
+        password: formData.password,
+      });
 
-      // 임시: 개발용 지연
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      // 오류 처리
+      if (signInError) {
+        // 사용자 친화적인 오류 메시지로 변환
+        let errorMessage = "이메일 또는 비밀번호가 올바르지 않습니다.";
+        
+        if (signInError.message.includes("Invalid login credentials")) {
+          errorMessage = "이메일 또는 비밀번호가 올바르지 않습니다.";
+        } else if (signInError.message.includes("Email not confirmed")) {
+          errorMessage = "이메일 인증이 완료되지 않았습니다. 이메일을 확인해주세요.";
+        } else if (signInError.message.includes("Too many requests")) {
+          errorMessage = "너무 많은 로그인 시도가 있었습니다. 잠시 후 다시 시도해주세요.";
+        } else {
+          errorMessage = signInError.message || errorMessage;
+        }
+        
+        setError(errorMessage);
+        console.error("Login error:", signInError);
+        return;
+      }
 
-      // 로그인 성공 시 메인 페이지로 이동
-      router.push("/");
+      // 성공 처리
+      if (data.user && data.session) {
+        // 로그인 성공 시 메인 페이지로 이동
+        // AuthProvider의 onAuthStateChange가 자동으로 사용자 정보를 갱신합니다.
+        router.push("/");
+        router.refresh(); // 세션 정보 갱신
+      } else {
+        setError("로그인에 실패했습니다. 다시 시도해주세요.");
+      }
     } catch (err) {
-      setError("로그인에 실패했습니다. 이메일과 비밀번호를 확인해주세요.");
+      setError("로그인 중 예기치 않은 오류가 발생했습니다. 다시 시도해주세요.");
       console.error("Login error:", err);
     } finally {
       setIsLoading(false);

@@ -19,6 +19,8 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { TodoForm } from "@/components/todo/TodoForm";
 import { TodoList } from "@/components/todo/TodoList";
 import { useAuth } from "@/contexts/auth-context";
+import { createClient } from "@/lib/supabase/client";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import type {
   Todo,
   TodoFormData,
@@ -27,60 +29,6 @@ import type {
   TodoPriority,
   TodoStatus,
 } from "@/lib/todo-types";
-
-/**
- * Mock 할 일 데이터입니다.
- */
-const MOCK_TODOS: Todo[] = [
-  {
-    id: "1",
-    user_id: "user-1",
-    title: "프로젝트 기획서 작성",
-    description: "다음 주까지 완료해야 하는 프로젝트 기획서를 작성합니다.",
-    created_date: new Date().toISOString(),
-    due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-    priority: "high",
-    category: ["업무"],
-    completed: false,
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: "2",
-    user_id: "user-1",
-    title: "운동하기",
-    description: "매일 30분씩 운동하는 습관 만들기",
-    created_date: new Date().toISOString(),
-    due_date: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString(),
-    priority: "medium",
-    category: ["건강"],
-    completed: false,
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: "3",
-    user_id: "user-1",
-    title: "Next.js 학습",
-    description: "Next.js 16 App Router에 대해 학습하기",
-    created_date: new Date().toISOString(),
-    due_date: null,
-    priority: "low",
-    category: ["학습"],
-    completed: true,
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: "4",
-    user_id: "user-1",
-    title: "팀 회의 준비",
-    description: "내일 오전 10시에 팀 회의를 위해 자료 작성하기",
-    created_date: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-    due_date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-    priority: "high",
-    category: ["업무"],
-    completed: false,
-    updated_at: new Date().toISOString(),
-  },
-];
 
 /**
  * 할 일의 진행 상태를 계산하는 함수입니다.
@@ -182,6 +130,9 @@ const sortTodos = (todos: Todo[], sortOption: TodoSortOption): Todo[] => {
           new Date(a.created_date).getTime()
       );
     }
+    case "title": {
+      return sorted.sort((a, b) => a.title.localeCompare(b.title, "ko"));
+    }
     default:
       return sorted;
   }
@@ -196,7 +147,7 @@ const sortTodos = (todos: Todo[], sortOption: TodoSortOption): Todo[] => {
 const HomePage = (): React.ReactElement => {
   const router = useRouter();
   const { user, isLoading: authLoading, signOut } = useAuth();
-  const [todos, setTodos] = React.useState<Todo[]>(MOCK_TODOS);
+  const [todos, setTodos] = React.useState<Todo[]>([]);
   const [editingTodo, setEditingTodo] = React.useState<Todo | null>(null);
   const [filters, setFilters] = React.useState<TodoFilterOptions>({
     priority: "all",
@@ -206,8 +157,10 @@ const HomePage = (): React.ReactElement => {
   });
   const [sortOption, setSortOption] = React.useState<TodoSortOption>("created_date");
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
+  const [isLoadingTodos, setIsLoadingTodos] = React.useState<boolean>(true);
   const [isLoggingOut, setIsLoggingOut] = React.useState<boolean>(false);
   const [logoutError, setLogoutError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
 
   /**
    * 로그인하지 않은 사용자가 메인 페이지에 접근하면 로그인 페이지로 리다이렉트
@@ -217,6 +170,63 @@ const HomePage = (): React.ReactElement => {
       router.push("/login");
     }
   }, [user, authLoading, router]);
+
+  /**
+   * 할 일 목록을 조회하는 함수입니다.
+   */
+  const fetchTodos = React.useCallback(async (): Promise<void> => {
+    if (!user) return;
+
+    try {
+      setIsLoadingTodos(true);
+      setError(null);
+
+      const supabase = createClient();
+      const { data: todosData, error: fetchError } = await supabase
+        .from("todos")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_date", { ascending: false });
+
+      if (fetchError) {
+        throw fetchError;
+      }
+
+      if (todosData) {
+        // Supabase에서 가져온 데이터를 Todo 타입으로 변환
+        const convertedTodos: Todo[] = todosData.map((todo) => ({
+          id: todo.id,
+          user_id: todo.user_id,
+          title: todo.title,
+          description: todo.description,
+          created_date: todo.created_date,
+          due_date: todo.due_date,
+          priority: todo.priority,
+          category: todo.category || [],
+          completed: todo.completed,
+          updated_at: todo.updated_at,
+        }));
+
+        setTodos(convertedTodos);
+      }
+    } catch (err) {
+      const errorMessage =
+        err instanceof Error ? err.message : "할 일 목록을 불러오는 중 오류가 발생했습니다.";
+      setError(errorMessage);
+      console.error("Fetch todos error:", err);
+    } finally {
+      setIsLoadingTodos(false);
+    }
+  }, [user]);
+
+  /**
+   * 사용자 정보가 로드되면 할 일 목록을 조회합니다.
+   */
+  React.useEffect(() => {
+    if (user) {
+      fetchTodos();
+    }
+  }, [user, fetchTodos]);
 
   // 필터링 및 정렬된 할 일 목록
   const filteredAndSortedTodos = React.useMemo(() => {
@@ -228,23 +238,44 @@ const HomePage = (): React.ReactElement => {
    * 할 일을 추가하는 핸들러입니다.
    */
   const handleAddTodo = async (data: TodoFormData): Promise<void> => {
+    if (!user) {
+      throw new Error("로그인이 필요합니다.");
+    }
+
     try {
       setIsLoading(true);
-      const newTodo: Todo = {
-        id: `todo-${Date.now()}`,
-        user_id: "user-1",
-        title: data.title,
-        description: data.description || null,
-        created_date: new Date().toISOString(),
-        due_date: data.due_date || null,
-        priority: data.priority,
-        category: data.category,
-        completed: false,
-        updated_at: new Date().toISOString(),
-      };
-      setTodos((prev) => [newTodo, ...prev]);
-      setEditingTodo(null);
+      setError(null);
+
+      const supabase = createClient();
+      const { data: newTodo, error: insertError } = await supabase
+        .from("todos")
+        .insert({
+          user_id: user.id,
+          title: data.title,
+          description: data.description || null,
+          due_date: data.due_date || null,
+          priority: data.priority,
+          category: data.category,
+          completed: false,
+        })
+        .select()
+        .single();
+
+      if (insertError) {
+        throw insertError;
+      }
+
+      if (newTodo) {
+        // 목록을 다시 조회하여 최신 상태 반영
+        await fetchTodos();
+        setEditingTodo(null);
+      }
     } catch (err) {
+      const errorMessage =
+        err instanceof Error
+          ? err.message
+          : "할 일을 추가하는 중 오류가 발생했습니다.";
+      setError(errorMessage);
       console.error("Add todo error:", err);
       throw err;
     } finally {
@@ -256,27 +287,46 @@ const HomePage = (): React.ReactElement => {
    * 할 일을 수정하는 핸들러입니다.
    */
   const handleUpdateTodo = async (data: TodoFormData): Promise<void> => {
-    if (!editingTodo) return;
+    if (!editingTodo || !user) {
+      throw new Error("수정할 할 일이 없거나 로그인이 필요합니다.");
+    }
+
+    // 본인 소유 확인
+    if (editingTodo.user_id !== user.id) {
+      throw new Error("본인의 할 일만 수정할 수 있습니다.");
+    }
 
     try {
       setIsLoading(true);
-      setTodos((prev) =>
-        prev.map((todo) =>
-          todo.id === editingTodo.id
-            ? {
-                ...todo,
-                title: data.title,
-                description: data.description || null,
-                due_date: data.due_date || null,
-                priority: data.priority,
-                category: data.category,
-                updated_at: new Date().toISOString(),
-              }
-            : todo
-        )
-      );
+      setError(null);
+
+      const supabase = createClient();
+      const { error: updateError } = await supabase
+        .from("todos")
+        .update({
+          title: data.title,
+          description: data.description || null,
+          due_date: data.due_date || null,
+          priority: data.priority,
+          category: data.category,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", editingTodo.id)
+        .eq("user_id", user.id); // 본인 소유 확인
+
+      if (updateError) {
+        throw updateError;
+      }
+
+      // 목록을 다시 조회하여 최신 상태 반영
+      await fetchTodos();
       setEditingTodo(null);
     } catch (err) {
+      const errorMessage =
+        err instanceof Error
+          ? err.message
+          : "할 일을 수정하는 중 오류가 발생했습니다.";
+      setError(errorMessage);
       console.error("Update todo error:", err);
       throw err;
     } finally {
@@ -288,20 +338,46 @@ const HomePage = (): React.ReactElement => {
    * 할 일 완료 상태를 토글하는 핸들러입니다.
    */
   const handleToggleComplete = async (id: string): Promise<void> => {
+    if (!user) {
+      throw new Error("로그인이 필요합니다.");
+    }
+
+    const todo = todos.find((t) => t.id === id);
+    if (!todo) {
+      throw new Error("할 일을 찾을 수 없습니다.");
+    }
+
+    // 본인 소유 확인
+    if (todo.user_id !== user.id) {
+      throw new Error("본인의 할 일만 수정할 수 있습니다.");
+    }
+
     try {
       setIsLoading(true);
-      setTodos((prev) =>
-        prev.map((todo) =>
-          todo.id === id
-            ? {
-                ...todo,
-                completed: !todo.completed,
-                updated_at: new Date().toISOString(),
-              }
-            : todo
-        )
-      );
+      setError(null);
+
+      const supabase = createClient();
+      const { error: updateError } = await supabase
+        .from("todos")
+        .update({
+          completed: !todo.completed,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", id)
+        .eq("user_id", user.id); // 본인 소유 확인
+
+      if (updateError) {
+        throw updateError;
+      }
+
+      // 목록을 다시 조회하여 최신 상태 반영
+      await fetchTodos();
     } catch (err) {
+      const errorMessage =
+        err instanceof Error
+          ? err.message
+          : "완료 상태를 변경하는 중 오류가 발생했습니다.";
+      setError(errorMessage);
       console.error("Toggle complete error:", err);
       throw err;
     } finally {
@@ -313,13 +389,53 @@ const HomePage = (): React.ReactElement => {
    * 할 일을 삭제하는 핸들러입니다.
    */
   const handleDeleteTodo = async (id: string): Promise<void> => {
+    if (!user) {
+      throw new Error("로그인이 필요합니다.");
+    }
+
+    const todo = todos.find((t) => t.id === id);
+    if (!todo) {
+      throw new Error("할 일을 찾을 수 없습니다.");
+    }
+
+    // 본인 소유 확인
+    if (todo.user_id !== user.id) {
+      throw new Error("본인의 할 일만 삭제할 수 있습니다.");
+    }
+
+    // 삭제 확인
+    if (!confirm("정말 이 할 일을 삭제하시겠습니까?")) {
+      return;
+    }
+
     try {
       setIsLoading(true);
-      setTodos((prev) => prev.filter((todo) => todo.id !== id));
+      setError(null);
+
+      const supabase = createClient();
+      const { error: deleteError } = await supabase
+        .from("todos")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", user.id); // 본인 소유 확인
+
+      if (deleteError) {
+        throw deleteError;
+      }
+
+      // 편집 중인 할 일이 삭제된 경우 편집 모드 해제
       if (editingTodo?.id === id) {
         setEditingTodo(null);
       }
+
+      // 목록을 다시 조회하여 최신 상태 반영
+      await fetchTodos();
     } catch (err) {
+      const errorMessage =
+        err instanceof Error
+          ? err.message
+          : "할 일을 삭제하는 중 오류가 발생했습니다.";
+      setError(errorMessage);
       console.error("Delete todo error:", err);
       throw err;
     } finally {
@@ -515,6 +631,7 @@ const HomePage = (): React.ReactElement => {
                   <SelectItem value="priority">우선순위순</SelectItem>
                   <SelectItem value="due_date">마감일순</SelectItem>
                   <SelectItem value="created_date">생성일순</SelectItem>
+                  <SelectItem value="title">제목순</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -522,6 +639,13 @@ const HomePage = (): React.ReactElement => {
         </div>
 
         <Separator className="mb-6" />
+
+        {/* 오류 메시지 */}
+        {error && (
+          <Alert variant="destructive" className="mb-6">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
 
         {/* Main Area */}
         <div className="grid gap-6 lg:grid-cols-[400px_1fr]">
@@ -552,7 +676,7 @@ const HomePage = (): React.ReactElement => {
               onToggleComplete={handleToggleComplete}
               onDelete={handleDeleteTodo}
               onEdit={handleEditTodo}
-              isLoading={isLoading}
+              isLoading={isLoading || isLoadingTodos}
             />
           </div>
         </div>

@@ -52,4 +52,4 @@ export interface TodoFilterOptions {
 /**
  * 할 일 정렬 옵션 타입입니다.
  */
-export type TodoSortOption = 'priority' | 'due_date' | 'created_date';
+export type TodoSortOption = 'priority' | 'due_date' | 'created_date' | 'title';

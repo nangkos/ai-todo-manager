@@ -118,12 +118,23 @@ const TodoForm = ({
    */
   const handleDateSelect = (date: Date | undefined): void => {
     if (date) {
-      const formattedDate = format(date, 'yyyy-MM-dd');
+      // 날짜를 yyyy-MM-dd 형식으로 변환 (시간대 문제 방지를 위해 로컬 시간 사용)
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      const formattedDate = `${year}-${month}-${day}`;
+      
       setFormData((prev) => ({
         ...prev,
         due_date: formattedDate,
       }));
       setDatePickerOpen(false);
+    } else {
+      // 날짜가 undefined인 경우 (선택 해제)
+      setFormData((prev) => ({
+        ...prev,
+        due_date: '',
+      }));
     }
   };
 
@@ -151,9 +162,27 @@ const TodoForm = ({
     }
   };
 
-  const selectedDate = formData.due_date
-    ? new Date(formData.due_date)
-    : undefined;
+  /**
+   * 선택된 날짜를 Date 객체로 변환합니다.
+   * yyyy-MM-dd 형식의 문자열을 Date 객체로 변환합니다.
+   */
+  const selectedDate = React.useMemo(() => {
+    if (!formData.due_date) {
+      return undefined;
+    }
+    
+    try {
+      // yyyy-MM-dd 형식을 Date 객체로 변환 (로컬 시간대 사용)
+      const [year, month, day] = formData.due_date.split('-').map(Number);
+      if (year && month && day) {
+        return new Date(year, month - 1, day);
+      }
+      return undefined;
+    } catch (err) {
+      console.error('Date parsing error:', err);
+      return undefined;
+    }
+  }, [formData.due_date]);
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
@@ -229,9 +258,17 @@ const TodoForm = ({
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="start">
             <Calendar
+              mode="single"
               selected={selectedDate}
               onSelect={handleDateSelect}
-              disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+              disabled={(date) => {
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const compareDate = new Date(date);
+                compareDate.setHours(0, 0, 0, 0);
+                return compareDate < today;
+              }}
+              initialFocus
             />
           </PopoverContent>
         </Popover>

@@ -47,11 +47,11 @@ interface TodoCardProps {
 const getPriorityBadgeClass = (priority: TodoPriority): string => {
   switch (priority) {
     case 'high':
-      return 'bg-priority-high text-white border-priority-high';
+      return 'bg-[var(--priority-high)] text-white border-[var(--priority-high)]';
     case 'medium':
-      return 'bg-priority-medium text-white border-priority-medium';
+      return 'bg-[var(--priority-medium)] text-white border-[var(--priority-medium)]';
     case 'low':
-      return 'bg-priority-low text-white border-priority-low';
+      return 'bg-[var(--priority-low)] text-white border-[var(--priority-low)]';
     default:
       return '';
   }
@@ -113,7 +113,7 @@ const TodoCard = ({
   onDelete,
   onEdit,
   isLoading = false,
-}: TodoCardProps): JSX.Element => {
+}: TodoCardProps): React.ReactElement => {
   const [isProcessing, setIsProcessing] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -139,12 +139,9 @@ const TodoCard = ({
 
   /**
    * 할 일을 삭제하는 핸들러입니다.
+   * 삭제 확인은 상위 컴포넌트에서 처리합니다.
    */
   const handleDelete = async (): Promise<void> => {
-    if (!confirm('정말 이 할 일을 삭제하시겠습니까?')) {
-      return;
-    }
-
     try {
       setIsProcessing(true);
       setError(null);
